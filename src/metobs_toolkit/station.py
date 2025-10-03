@@ -6,6 +6,8 @@ from typing import Literal, Union
 from datetime import datetime
 from matplotlib.pyplot import Axes
 from pathlib import Path
+import numpy as np
+import pandas as pd
 
 from metobs_toolkit.site import Site
 from metobs_toolkit.backend_collection.argumentcheckers import (
@@ -2294,6 +2296,133 @@ class Station:
             max_trail_to_gap_distance=max_trail_to_gap_distance,
             method_kwargs=method_kwargs,
         )
+
+    @log_entry
+    def calculate_relative_humidity_from_modeldata(
+        self,
+        temp_obstype: str = 'temp',
+        dewpoint_obstype: str = 'dewpoint_temp',
+        modelname: str = None,
+        modelvariable: str = None,
+        overwrite: bool = False
+    ) -> bool:
+        """
+        Calculate relative humidity from existing model data and add as ModelTimeSeries.
+        
+        Uses the Magnus formula to compute relative humidity from temperature
+        and dewpoint temperature model data only.
+        
+        Parameters
+        ----------
+        temp_obstype : str, optional
+            Name of temperature obstype in modeldata. Default is 'temp'.
+        dewpoint_obstype : str, optional  
+            Name of dewpoint temperature obstype in modeldata. Default is 'dewpoint_temp'.
+        modelname : str, optional
+            Specific model name to use. If None, uses first available. Default is None.
+        modelvariable : str, optional
+            Specific model variable to use. If None, uses first available. Default is None.
+        overwrite : bool, optional
+            Whether to overwrite existing humidity modeldata. Default is False.
+            
+        Returns
+        -------
+        bool
+            True if humidity was calculated successfully, False otherwise.
+        """
+        logger.debug(f"Calculating relative humidity from model data for station {self.name}")
+        
+        # Check if humidity already exists and overwrite is False
+        existing_humidity = [mt for mt in self.modeldata if mt.modelobstype.name == 'humidity']
+        if existing_humidity and not overwrite:
+            logger.warning(f"Humidity model data already exists for station {self.name}. Use overwrite=True to replace.")
+            return False
+            
+        # Get required model data
+        required_obstypes = [temp_obstype, dewpoint_obstype]
+        model_series = {}
+        
+        for obstype in required_obstypes:
+            try:
+                model_ts = self.get_modeltimeseries(
+                    obstype=obstype,
+                    modelname=modelname, 
+                    modelvariable=modelvariable
+                )
+                model_series[obstype] = model_ts.series
+            except (MetObsModelDataError, ValueError) as e:
+                logger.warning(f"Required model data '{obstype}' not found for station {self.name}: {e}")
+                return False
+                
+        # Check if all series have common timestamps
+        common_index = model_series[temp_obstype].index
+        for obstype, series in model_series.items():
+            common_index = common_index.intersection(series.index)
+            
+        if len(common_index) == 0:
+            logger.warning(f"No common timestamps found between required model data for station {self.name}")
+            return False
+            
+        logger.debug(f"Found {len(common_index)} common timestamps for humidity calculation at station {self.name}")
+        
+        # Extract data for common timestamps
+        temp_c = model_series[temp_obstype].loc[common_index]
+        dewpoint_c = model_series[dewpoint_obstype].loc[common_index]
+        
+        # Magnus formula constants
+        a = 17.27
+        b = 237.7
+        
+        # Calculate saturation vapor pressure at temperature T (hPa)
+        es_temp = 6.112 * np.exp((a * temp_c) / (b + temp_c))
+        
+        # Calculate actual vapor pressure from dewpoint (hPa) 
+        e_actual = 6.112 * np.exp((a * dewpoint_c) / (b + dewpoint_c))
+        
+        # Calculate relative humidity as percentage
+        relative_humidity = (e_actual / es_temp) * 100.0
+        
+        # Clip to valid range [0, 100]
+        relative_humidity = np.clip(relative_humidity, 0.0, 100.0)
+        
+        # Create humidity obstype
+        from metobs_toolkit.obstypes import humidity
+        
+        # Get model metadata from one of the existing model timeseries
+        reference_model = self.get_modeltimeseries(obstype=temp_obstype, modelname=modelname, modelvariable=modelvariable)
+        
+        # Create ModelObstype for humidity
+        from metobs_toolkit.obstypes import ModelObstype
+        humidity_modelobstype = ModelObstype(
+            obstype=humidity,
+            model_unit='percent',  # Already in percent from calculation
+            model_band='humidity_calculated'
+        )
+        humidity_modelobstype.description = "Relative humidity calculated from 2m temperature and 2m dewpoint temperature using the Magnus formula."
+        
+        # Create ModelTimeSeries
+        humidity_modeltimeseries = ModelTimeSeries(
+            site=self.site,
+            datarecords=relative_humidity.values,
+            timestamps=relative_humidity.index.values,
+            modelobstype=humidity_modelobstype,
+            datadtype=relative_humidity.dtype,
+            timezone=str(relative_humidity.index.tz),
+            modelname=reference_model.modelname,
+            modelvariable='humidity_calculated',
+            _convert_to_standard_units=False  # Already in correct units
+        )
+        
+        # Add to station modeldata
+        try:
+            self.add_to_modeldata(humidity_modeltimeseries, force_update=overwrite)
+            logger.info(f"Successfully calculated and added humidity model data for station {self.name} "
+                       f"(mean: {relative_humidity.mean():.1f}%, min: {relative_humidity.min():.1f}%, "
+                       f"max: {relative_humidity.max():.1f}%)")
+            return True
+        except Exception as e:
+            logger.error(f"Failed to add humidity model data for station {self.name}: {e}")
+            return False
 
     def _obstype_is_known_check(self, obstype: str) -> None:
         """Raise error if obstype is not present in obsdata."""

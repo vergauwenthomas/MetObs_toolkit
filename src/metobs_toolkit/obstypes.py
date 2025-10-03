@@ -864,6 +864,12 @@ wind_direction = Obstype(
     description="wind direction",
 )
 
+dewpoint_temp = Obstype(
+    obsname="dewpoint_temp",
+    std_unit=ureg.degC,
+    description="dewpoint temperature",
+)
+
 tlk_obstypes = {
     "temp": temperature,
     "humidity": humidity,
@@ -875,6 +881,7 @@ tlk_obstypes = {
     "wind_speed": wind_speed,
     "wind_gust": windgust,
     "wind_direction": wind_direction,
+    "dewpoint_temp": dewpoint_temp,
 }
 
 temp_era5 = ModelObstype(
@@ -888,6 +895,11 @@ pressure_era5 = ModelObstype(
 pressure_era5.description = (
     "Pressure (force per unit area) of the atmosphere on the surface of land, sea and in-land water. It is a measure of the weight of all the air in a column vertically above the area of the Earth's surface represented at a fixed point. Surface pressure is often used in combination with temperature to calculate air density. The strong variation of pressure with altitude makes it difficult to see the low and high pressure systems over mountainous areas, so mean sea level pressure, rather than surface pressure, is normally used for this purpose. The units of this variable are Pascals (Pa). Surface pressure is often measured in hPa and sometimes is presented in the old units of millibars, mb (1 hPa = 1 mb = 100 Pa).",
 )
+
+dewpoint_temperature_era5 = ModelObstype(
+    obstype=dewpoint_temp, model_unit=ureg.degK, model_band="dewpoint_temperature_2m"
+)
+dewpoint_temperature_era5.description = "Temperature to which the air, at 2 meters above the surface of the Earth, would have to be cooled for saturation to occur. It is a measure of the humidity of the air. Combined with temperature and pressure, it can be used to calculate the relative humidity. 2m dew point temperature is calculated by interpolating between the lowest model level and the Earth's surface, taking account of the atmospheric conditions."
 
 # create a new obstype that represent the vectorfield of wind
 wind_components = Obstype(
@@ -906,4 +918,4 @@ wind_era5 = ModelObstype_Vectorfield(
 )
 wind_era5.description = "2D-vector combined 10m windspeed. Care should be taken when comparing this variable with observations, because wind observations vary on small space and time scales and are affected by the local terrain, vegetation and buildings that are represented only on average in the ECMWF Integrated Forecasting System."
 
-default_era5_obstypes = [temp_era5, pressure_era5, wind_era5]
+default_era5_obstypes = [temp_era5, pressure_era5, wind_era5, dewpoint_temperature_era5]

@@ -1288,11 +1288,18 @@ class GEEDynamicDatasetManager(_GEEDatasetManager):
                     logger.info("finished")
                     finished = True
 
-            doc_folder_id = task.status()["destination_uris"][0]
-            logger.warning(
-                "The data is transfered! Open the following link in your browser: \n\n"
-            )
-            logger.warning(f"{doc_folder_id} \n\n")
+            # Check if task completed successfully and has destination info
+            task_status = task.status()
+            if "destination_uris" in task_status and task_status["destination_uris"]:
+                doc_folder_id = task_status["destination_uris"][0]
+                logger.warning(
+                    "The data is transfered! Open the following link in your browser: \n\n"
+                )
+                logger.warning(f"{doc_folder_id} \n\n")
+            else:
+                logger.warning("Task completed but no destination URI found.")
+                logger.warning(f"Task status: {task_status}")
+            
             logger.warning(
                 "To upload the data to the model, use the \
 Dataset.import_gee_data_from_file() method."

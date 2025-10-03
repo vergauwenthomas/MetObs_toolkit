@@ -1733,6 +1733,140 @@ class Dataset:
         )
         return df
 
+    @log_entry
+    def calculate_relative_humidity_from_modeldata(
+        self,
+        temp_obstype: str = 'temp',
+        dewpoint_obstype: str = 'dewpoint_temp',
+        modelname: str = None,
+        modelvariable: str = None,
+        overwrite: bool = False,
+        stationnames: list = None
+    ) -> dict:
+        """
+        Calculate relative humidity from existing model data for all stations.
+        
+        This method uses the Magnus formula to compute relative humidity from
+        temperature and dewpoint temperature model data only.
+        It automatically checks for the required variables and calculates 
+        humidity for all stations that have the necessary data.
+        
+        Parameters
+        ----------
+        temp_obstype : str, optional
+            Name of temperature obstype in modeldata. Default is 'temp'.
+        dewpoint_obstype : str, optional  
+            Name of dewpoint temperature obstype in modeldata. Default is 'dewpoint_temp'.
+        modelname : str, optional
+            Specific model name to use. If None, uses first available. Default is None.
+        modelvariable : str, optional
+            Specific model variable to use. If None, uses first available. Default is None.
+        overwrite : bool, optional
+            Whether to overwrite existing humidity modeldata. Default is False.
+        stationnames : list, optional
+            List of station names to process. If None, processes all stations. Default is None.
+            
+        Returns
+        -------
+        dict
+            Dictionary with station names as keys and success status (True/False) as values.
+            
+        Examples
+        --------
+        >>> # Calculate humidity for all stations after importing ERA5 data
+        >>> dataset.import_gee_data_from_file(filepath="era5_data.csv", geedynamicdatasetmanager=era5_manager)
+        >>> results = dataset.calculate_relative_humidity_from_modeldata()
+        >>> print(f"Successfully calculated humidity for {sum(results.values())} stations")
+        
+        >>> # Calculate with specific parameters
+        >>> results = dataset.calculate_relative_humidity_from_modeldata(
+        ...     temp_obstype='temp',
+        ...     dewpoint_obstype='dewpoint_temp',
+        ...     overwrite=True
+        ... )
+        
+        Notes
+        -----
+        The Magnus formula used is:
+        - es(T) = 6.112 * exp((17.27 * T) / (237.7 + T))
+        - RH = (e_actual / e_saturation) * 100
+        
+        Where T is temperature in Celsius, and vapor pressures are in hPa.
+        """
+        logger.debug(f"Calculating relative humidity from model data for dataset")
+        
+        # Determine which stations to process
+        if stationnames is None:
+            stations_to_process = self.stations
+        else:
+            # Validate station names
+            available_stations = [s.name for s in self.stations]
+            invalid_stations = [name for name in stationnames if name not in available_stations]
+            if invalid_stations:
+                logger.warning(f"The following station names are not found: {invalid_stations}")
+            stations_to_process = [s for s in self.stations if s.name in stationnames]
+        
+        if not stations_to_process:
+            logger.warning("No stations to process for humidity calculation")
+            return {}
+            
+        # Check dataset-level modeldata availability
+        required_obstypes = [temp_obstype, dewpoint_obstype]
+        available_modeldata_obstypes = set()
+        
+        # Check what model obstypes are available across all stations
+        for station in stations_to_process:
+            for model_ts in station.modeldata:
+                available_modeldata_obstypes.add(model_ts.modelobstype.name)
+        
+        missing_obstypes = [obs for obs in required_obstypes if obs not in available_modeldata_obstypes]
+        if missing_obstypes:
+            logger.warning(
+                f"Missing required model obstypes in dataset: {missing_obstypes}. "
+                f"Available model obstypes: {sorted(available_modeldata_obstypes)}. "
+                f"Please import model data containing {required_obstypes} before calculating humidity."
+            )
+            # Still continue to process individual stations in case some have the data
+        
+        logger.info(f"Starting humidity calculation for {len(stations_to_process)} stations...")
+        
+        results = {}
+        successful_count = 0
+        failed_count = 0
+        
+        for station in stations_to_process:
+            try:
+                success = station.calculate_relative_humidity_from_modeldata(
+                    temp_obstype=temp_obstype,
+                    dewpoint_obstype=dewpoint_obstype,
+                    modelname=modelname,
+                    modelvariable=modelvariable,
+                    overwrite=overwrite
+                )
+                results[station.name] = success
+                if success:
+                    successful_count += 1
+                else:
+                    failed_count += 1
+                    
+            except Exception as e:
+                logger.error(f"Error calculating humidity for station {station.name}: {e}")
+                results[station.name] = False
+                failed_count += 1
+        
+        # Summary logging
+        logger.info(f"Humidity calculation completed: {successful_count} successful, {failed_count} failed")
+        
+        if successful_count > 0:
+            logger.info(f"Successfully added humidity model data to {successful_count} stations")
+        
+        if failed_count > 0:
+            failed_stations = [name for name, success in results.items() if not success]
+            logger.warning(f"Failed to calculate humidity for {failed_count} stations: {failed_stations[:5]}{'...' if len(failed_stations) > 5 else ''}")
+            logger.warning(f"Common reasons: missing required model data ({required_obstypes}), no common timestamps, or existing humidity data with overwrite=False")
+            
+        return results
+
     # ------------------------------------------
     #    QC
     # ------------------------------------------
