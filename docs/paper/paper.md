@@ -51,6 +51,11 @@ affiliations:
    index: 3
  - name: VITO, Mol, Belgium
    index: 4
+reviewers:
+  - github: Zeitsperre
+    given-names: Trevor James
+    surname: Smith
+    orcid: 0000-0001-5393-8359
 date: 24 August 2023
 bibliography: paper.bib
 
