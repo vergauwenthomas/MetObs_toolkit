@@ -218,6 +218,15 @@ class Gap:
         else:
             return infostr
 
+    def _clip_filled_records(
+        self, min_value: float | None = None, max_value: float | None = None
+    ) -> None:
+        """Clip the filled records to [min_value, max_value] (NaN records stay NaN)."""
+        if min_value is not None:
+            self._records = self._records.clip(lower=min_value)
+        if max_value is not None:
+            self._records = self._records.clip(upper=max_value)
+
     @log_entry
     def debiased_model_gapfill(
         self,
@@ -228,6 +237,8 @@ class Gap:
         trailing_period_duration: Union[str, pd.Timedelta],
         min_trailing_records_total: int,
         max_gap_duration_to_fill: pd.Timedelta = pd.Timedelta(("12h")),
+        min_value: float | None = None,
+        max_value: float | None = None,
     ) -> None:
         """
         Fill the gaps using model data corrected for the bias.
@@ -257,6 +268,12 @@ class Gap:
         max_gap_duration_to_fill : pandas.Timedelta, optional
             The maximum gap duration of to fill with interpolation. The result is
             independent on the time-resolution of the gap. Defaults to 12 hours.
+        min_value : float, optional
+            Lower bound for the filled values; filled values below it are set to
+            min_value (e.g. 0 for relative humidity). If None, no lower bound. Default is None.
+        max_value : float, optional
+            Upper bound for the filled values; filled values above it are set to
+            max_value (e.g. 100 for relative humidity). If None, no upper bound. Default is None.
         Returns
         ----------
         None.
@@ -283,6 +300,8 @@ class Gap:
             "trailing_period_duration": trailing_period_duration,
             "min_trailing_records_total": min_trailing_records_total,
             "max_gap_duration_to_fill": max_gap_duration_to_fill,
+            "min_value": min_value,
+            "max_value": max_value,
         }
 
         # 1. Check if the gap duration exceeds the max_gap_duration_to_fill
@@ -342,6 +361,7 @@ class Gap:
         self._records = filleddf["fillvalue"].rename(
             "value"
         )  # set the new filled records
+        self._clip_filled_records(min_value=min_value, max_value=max_value)
 
         # set labels
         self._labels.loc[self.records.notna()] = label_def["debias_modeldata_fill"][
@@ -363,6 +383,8 @@ class Gap:
         trailing_period_duration: pd.Timedelta,
         min_debias_sample_size: int,
         max_gap_duration_to_fill: pd.Timedelta = pd.Timedelta(("12h")),
+        min_value: float | None = None,
+        max_value: float | None = None,
     ) -> None:
         """
         Fill the gaps using model data corrected for the diurnal bias.
@@ -392,6 +414,12 @@ class Gap:
         max_gap_duration_to_fill : pandas.Timedelta, optional
             The maximum gap duration of to fill with interpolation. The result is
             independent on the time-resolution of the gap. Defaults to 12 hours.
+        min_value : float, optional
+            Lower bound for the filled values; filled values below it are set to
+            min_value (e.g. 0 for relative humidity). If None, no lower bound. Default is None.
+        max_value : float, optional
+            Upper bound for the filled values; filled values above it are set to
+            max_value (e.g. 100 for relative humidity). If None, no upper bound. Default is None.
         Returns
         ---------
         None.
@@ -423,6 +451,8 @@ class Gap:
             "trailing_period_duration": trailing_period_duration,
             "min_debias_sample_size": min_debias_sample_size,
             "max_gap_duration_to_fill": max_gap_duration_to_fill,
+            "min_value": min_value,
+            "max_value": max_value,
         }
 
         # 1. Check if the gap duration exceeds the max_gap_duration_to_fill
@@ -484,6 +514,7 @@ class Gap:
         self._records = filleddf["fillvalue"].rename(
             "value"
         )  # set the new filled records
+        self._clip_filled_records(min_value=min_value, max_value=max_value)
 
         # set labels
         self._labels.loc[self.records.notna()] = label_def[
@@ -506,6 +537,8 @@ class Gap:
         trailing_period_duration: pd.Timedelta,
         min_trail_debias_sample_size: int,
         max_gap_duration_to_fill: pd.Timedelta = pd.Timedelta(("12h")),
+        min_value: float | None = None,
+        max_value: float | None = None,
     ) -> None:
         """
         Fill the gaps using a weighted sum of model data corrected for the diurnal bias and weights with respect to the start of the gap.
@@ -542,6 +575,12 @@ class Gap:
         max_gap_duration_to_fill : pandas.Timedelta, optional
             The maximum gap duration of to fill with interpolation. The result is
             independent on the time-resolution of the gap. Defaults to 12 hours.
+        min_value : float, optional
+            Lower bound for the filled values; filled values below it are set to
+            min_value (e.g. 0 for relative humidity). If None, no lower bound. Default is None.
+        max_value : float, optional
+            Upper bound for the filled values; filled values above it are set to
+            max_value (e.g. 100 for relative humidity). If None, no upper bound. Default is None.
         Returns
         --------
         None.
@@ -577,6 +616,8 @@ class Gap:
             "min_lead_debias_sample_size": min_lead_debias_sample_size,
             "min_trail_debias_sample_size": min_trail_debias_sample_size,
             "max_gap_duration_to_fill": max_gap_duration_to_fill,
+            "min_value": min_value,
+            "max_value": max_value,
         }
 
         # 1. Check if the gap duration exceeds the max_gap_duration_to_fill
@@ -647,6 +688,7 @@ class Gap:
         self._records = filleddf["fillvalue"].rename(
             "value"
         )  # set the new filled records
+        self._clip_filled_records(min_value=min_value, max_value=max_value)
 
         # set labels
         self._labels.loc[self.records.notna()] = label_def[
@@ -664,6 +706,8 @@ class Gap:
         self,
         modeltimeseries: ModelTimeSeries,
         max_gap_duration_to_fill: pd.Timedelta = pd.Timedelta(("12h")),
+        min_value: float | None = None,
+        max_value: float | None = None,
     ) -> None:
         """
         Fill the gap using model data without correction.
@@ -680,6 +724,12 @@ class Gap:
             The maximum gap duration of to fill with interpolation. The result is
             independent on the time-resolution of the gap. Defaults to 12 hours.
 
+        min_value : float, optional
+            Lower bound for the filled values; filled values below it are set to
+            min_value (e.g. 0 for relative humidity). If None, no lower bound. Default is None.
+        max_value : float, optional
+            Upper bound for the filled values; filled values above it are set to
+            max_value (e.g. 100 for relative humidity). If None, no upper bound. Default is None.
         Returns
         -------
         None
@@ -697,6 +747,8 @@ class Gap:
         self._fillkwargs = {
             "applied_gapfill_method": "raw_model_gapfill",
             "max_gap_duration_to_fill": max_gap_duration_to_fill,
+            "min_value": min_value,
+            "max_value": max_value,
         }
 
         # 1. Check if the gap duration exceeds the max_gap_duration_to_fill
@@ -745,6 +797,7 @@ class Gap:
         self._records = modelseries_reindexed.loc[
             self.records.index
         ]  # (save) set the new filled records
+        self._clip_filled_records(min_value=min_value, max_value=max_value)
 
         # set labels
         self._labels.loc[self.records.notna()] = label_def["raw_modeldata_fill"][

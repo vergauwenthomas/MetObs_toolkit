@@ -1854,6 +1854,8 @@ class Station:
         modelname: str | None = None,
         modelvariable: str | None = None,
         max_gap_duration_to_fill: Union[str, pd.Timedelta] = pd.Timedelta(("12h")),
+        min_value: float | None = None,
+        max_value: float | None = None,
     ) -> None:
         """
         Fill the gap(s) using model data without correction.
@@ -1880,6 +1882,12 @@ class Station:
             The maximum gap duration of to fill with interpolation. The result is
             independent on the time-resolution of the gap. Defaults to 12 hours.
 
+        min_value : float, optional
+            Lower bound for the filled values; filled values below it are set to
+            min_value (e.g. 0 for relative humidity). If None, no lower bound. Default is None.
+        max_value : float, optional
+            Upper bound for the filled values; filled values above it are set to
+            max_value (e.g. 100 for relative humidity). If None, no upper bound. Default is None.
         Returns
         -------
         None
@@ -1912,7 +1920,11 @@ class Station:
             modeltimeseries=modeltimeseries,
             method="raw",
             overwrite_fill=overwrite_fill,
-            method_kwargs={"max_gap_duration_to_fill": max_gap_duration_to_fill},
+            method_kwargs={
+                "max_gap_duration_to_fill": max_gap_duration_to_fill,
+                "min_value": min_value,
+                "max_value": max_value,
+            },
         )
 
     @log_entry
@@ -1927,6 +1939,8 @@ class Station:
         modelname: str | None = None,
         modelvariable: str | None = None,
         max_gap_duration_to_fill: Union[str, pd.Timedelta] = pd.Timedelta(("12h")),
+        min_value: float | None = None,
+        max_value: float | None = None,
     ) -> None:
         """
         Fill the gaps using model data corrected for the bias.
@@ -1964,6 +1978,12 @@ class Station:
         max_gap_duration_to_fill : str or pandas.Timedelta, optional
             The maximum gap duration of to fill with interpolation. The result is
             independent on the time-resolution of the gap. Defaults to 12 hours.
+        min_value : float, optional
+            Lower bound for the filled values; filled values below it are set to
+            min_value (e.g. 0 for relative humidity). If None, no lower bound. Default is None.
+        max_value : float, optional
+            Upper bound for the filled values; filled values above it are set to
+            max_value (e.g. 100 for relative humidity). If None, no upper bound. Default is None.
         Returns
         -------
         None
@@ -2005,6 +2025,8 @@ class Station:
                 "trailing_period_duration": trailing_period_duration,
                 "min_trailing_records_total": min_trailing_records_total,
                 "max_gap_duration_to_fill": max_gap_duration_to_fill,
+                "min_value": min_value,
+                "max_value": max_value,
             },
             overwrite_fill=overwrite_fill,
         )
@@ -2020,6 +2042,8 @@ class Station:
         modelname: str | None = None,
         modelvariable: str | None = None,
         max_gap_duration_to_fill: Union[str, pd.Timedelta] = pd.Timedelta(("12h")),
+        min_value: float | None = None,
+        max_value: float | None = None,
     ) -> None:
         """
         Fill the gaps using model data corrected for the diurnal bias.
@@ -2056,6 +2080,12 @@ class Station:
             The maximum gap duration of to fill with interpolation. The result is
             independent on the time-resolution of the gap. Defaults to 12 hours.
 
+        min_value : float, optional
+            Lower bound for the filled values; filled values below it are set to
+            min_value (e.g. 0 for relative humidity). If None, no lower bound. Default is None.
+        max_value : float, optional
+            Upper bound for the filled values; filled values above it are set to
+            max_value (e.g. 100 for relative humidity). If None, no upper bound. Default is None.
         Returns
         -------
         None
@@ -2104,6 +2134,8 @@ class Station:
                 "trailing_period_duration": trailing_period_duration,
                 "min_debias_sample_size": min_debias_sample_size,
                 "max_gap_duration_to_fill": max_gap_duration_to_fill,
+                "min_value": min_value,
+                "max_value": max_value,
             },
             overwrite_fill=overwrite_fill,
         )
@@ -2120,6 +2152,8 @@ class Station:
         modelname: str | None = None,
         modelvariable: str | None = None,
         max_gap_duration_to_fill: Union[str, pd.Timedelta] = pd.Timedelta(("12h")),
+        min_value: float | None = None,
+        max_value: float | None = None,
     ):
         """
         Fill the gaps using a weighted sum of model data corrected for the diurnal bias and weights with respect to the start of the gap.
@@ -2164,6 +2198,12 @@ class Station:
             The maximum gap duration of to fill with interpolation. The result is
             independent on the time-resolution of the gap. Defaults to 12 hours.
 
+        min_value : float, optional
+            Lower bound for the filled values; filled values below it are set to
+            min_value (e.g. 0 for relative humidity). If None, no lower bound. Default is None.
+        max_value : float, optional
+            Upper bound for the filled values; filled values above it are set to
+            max_value (e.g. 100 for relative humidity). If None, no upper bound. Default is None.
         Returns
         -------
         None
@@ -2216,6 +2256,8 @@ class Station:
                 "min_lead_debias_sample_size": min_lead_debias_sample_size,
                 "min_trail_debias_sample_size": min_trail_debias_sample_size,
                 "max_gap_duration_to_fill": max_gap_duration_to_fill,
+                "min_value": min_value,
+                "max_value": max_value,
             },
             overwrite_fill=overwrite_fill,
         )
@@ -2325,7 +2367,8 @@ class Station:
         temp_obstype: str = 'temp',
         dewpoint_obstype: str = 'dewpoint_temp',
         modelname: str = None,
-        modelvariable: str = None,
+        temp_modelvariable: str = None,
+        dewpoint_modelvariable: str = None,
         overwrite: bool = False
     ) -> bool:
         """
@@ -2342,8 +2385,12 @@ class Station:
             Name of dewpoint temperature obstype in modeldata. Default is 'dewpoint_temp'.
         modelname : str, optional
             Specific model name to use. If None, uses first available. Default is None.
-        modelvariable : str, optional
-            Specific model variable to use. If None, uses first available. Default is None.
+        temp_modelvariable : str, optional
+            Model variable (band) of the temperature modeldata, e.g. 'temperature_2m'.
+            Only needed when several temperature modeltimeseries are present. Default is None.
+        dewpoint_modelvariable : str, optional
+            Model variable (band) of the dewpoint modeldata, e.g. 'dewpoint_temperature_2m'.
+            Only needed when several dewpoint modeltimeseries are present. Default is None.
         overwrite : bool, optional
             Whether to overwrite existing humidity modeldata. Default is False.
             
@@ -2361,16 +2408,19 @@ class Station:
             return False
             
         # Get required model data
-        required_obstypes = [temp_obstype, dewpoint_obstype]
+        # (temperature and dewpoint have different model variables/bands, so each gets its own filter)
+        required = {temp_obstype: temp_modelvariable, dewpoint_obstype: dewpoint_modelvariable}
         model_series = {}
+        model_ts_objects = {}
         
-        for obstype in required_obstypes:
+        for obstype, obs_modelvariable in required.items():
             try:
                 model_ts = self.get_modeltimeseries(
                     obstype=obstype,
                     modelname=modelname, 
-                    modelvariable=modelvariable
+                    modelvariable=obs_modelvariable
                 )
+                model_ts_objects[obstype] = model_ts
                 model_series[obstype] = model_ts.series
             except (MetObsModelDataError, ValueError) as e:
                 logger.warning(f"Required model data '{obstype}' not found for station {self.name}: {e}")
@@ -2407,11 +2457,18 @@ class Station:
         # Clip to valid range [0, 100]
         relative_humidity = np.clip(relative_humidity, 0.0, 100.0)
         
+        # Store timestamps in UTC: ModelTimeSeries rebuilds a DatetimeIndex from naive
+        # values plus a timezone, so the naive values must be UTC wall times.
+        if relative_humidity.index.tz is None:
+            relative_humidity.index = relative_humidity.index.tz_localize("UTC")
+        else:
+            relative_humidity.index = relative_humidity.index.tz_convert("UTC")
+        
         # Create humidity obstype
         from metobs_toolkit.obstypes import humidity
         
         # Get model metadata from one of the existing model timeseries
-        reference_model = self.get_modeltimeseries(obstype=temp_obstype, modelname=modelname, modelvariable=modelvariable)
+        reference_model = model_ts_objects[temp_obstype]
         
         # Create ModelObstype for humidity
         from metobs_toolkit.obstypes import ModelObstype
@@ -2429,7 +2486,7 @@ class Station:
             timestamps=relative_humidity.index.values,
             modelobstype=humidity_modelobstype,
             datadtype=relative_humidity.dtype,
-            timezone=str(relative_humidity.index.tz),
+            timezone="UTC",
             modelname=reference_model.modelname,
             modelvariable='humidity_calculated',
             _convert_to_standard_units=False  # Already in correct units

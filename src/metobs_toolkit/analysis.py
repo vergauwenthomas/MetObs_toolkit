@@ -580,11 +580,14 @@ These are all the possible agg categories: \
             )
 
         # create a differences in time
+        # ("name" becomes an index level, so it must not be selected as a column;
+        # groupby below accepts it as an index level name)
+        keep_columns = [trgobstype, "hour", "minute", "second"]
+        if colorby != "name":
+            keep_columns.insert(1, colorby)
         fulldf = pd.merge(
             left=self.fulldf, right=self.metadf, how="left", on="name"
-        ).set_index(["datetime", "name"])[
-            [trgobstype, colorby, "hour", "minute", "second"]
-        ]
+        ).set_index(["datetime", "name"])[keep_columns]
 
         refrecords = fulldf.xs(ref_station, level="name", drop_level=True)[trgobstype]
         fulldf["diff_value"] = fulldf[trgobstype] - refrecords

@@ -1728,7 +1728,8 @@ class Dataset:
         temp_obstype: str = 'temp',
         dewpoint_obstype: str = 'dewpoint_temp',
         modelname: str = None,
-        modelvariable: str = None,
+        temp_modelvariable: str = None,
+        dewpoint_modelvariable: str = None,
         overwrite: bool = False,
         stationnames: list = None
     ) -> dict:
@@ -1748,8 +1749,12 @@ class Dataset:
             Name of dewpoint temperature obstype in modeldata. Default is 'dewpoint_temp'.
         modelname : str, optional
             Specific model name to use. If None, uses first available. Default is None.
-        modelvariable : str, optional
-            Specific model variable to use. If None, uses first available. Default is None.
+        temp_modelvariable : str, optional
+            Model variable (band) of the temperature modeldata, e.g. 'temperature_2m'.
+            Only needed when several temperature modeltimeseries are present. Default is None.
+        dewpoint_modelvariable : str, optional
+            Model variable (band) of the dewpoint modeldata, e.g. 'dewpoint_temperature_2m'.
+            Only needed when several dewpoint modeltimeseries are present. Default is None.
         overwrite : bool, optional
             Whether to overwrite existing humidity modeldata. Default is False.
         stationnames : list, optional
@@ -1829,7 +1834,8 @@ class Dataset:
                     temp_obstype=temp_obstype,
                     dewpoint_obstype=dewpoint_obstype,
                     modelname=modelname,
-                    modelvariable=modelvariable,
+                    temp_modelvariable=temp_modelvariable,
+                    dewpoint_modelvariable=dewpoint_modelvariable,
                     overwrite=overwrite
                 )
                 results[station.name] = success
@@ -2545,6 +2551,8 @@ class Dataset:
         target_obstype: str,
         overwrite_fill: bool = False,
         max_gap_duration_to_fill: Union[str, pd.Timedelta] = pd.Timedelta(("12h")),
+        min_value: float | None = None,
+        max_value: float | None = None,
     ) -> None:
 
         max_gap_duration_to_fill = fmt_timedelta_arg(max_gap_duration_to_fill)
@@ -2559,6 +2567,8 @@ class Dataset:
                 target_obstype=target_obstype,
                 overwrite_fill=overwrite_fill,
                 max_gap_duration_to_fill=max_gap_duration_to_fill,
+                min_value=min_value,
+                max_value=max_value,
             )
 
     @copy_doc(Station.fill_gaps_with_debiased_modeldata)
@@ -2572,6 +2582,8 @@ class Dataset:
         min_trailing_records_total: int = 60,
         overwrite_fill: bool = False,
         max_gap_duration_to_fill: Union[str, pd.Timedelta] = pd.Timedelta(("12h")),
+        min_value: float | None = None,
+        max_value: float | None = None,
     ) -> None:
         leading_period_duration = fmt_timedelta_arg(leading_period_duration)
         trailing_period_duration = fmt_timedelta_arg(trailing_period_duration)
@@ -2591,6 +2603,8 @@ class Dataset:
                 min_trailing_records_total=min_trailing_records_total,
                 overwrite_fill=overwrite_fill,
                 max_gap_duration_to_fill=max_gap_duration_to_fill,
+                min_value=min_value,
+                max_value=max_value,
             )
 
     @copy_doc(Station.fill_gaps_with_diurnal_debiased_modeldata)
@@ -2603,6 +2617,8 @@ class Dataset:
         min_debias_sample_size: int = 6,
         overwrite_fill: bool = False,
         max_gap_duration_to_fill: Union[str, pd.Timedelta] = pd.Timedelta(("12h")),
+        min_value: float | None = None,
+        max_value: float | None = None,
     ) -> None:
         leading_period_duration = fmt_timedelta_arg(leading_period_duration)
         trailing_period_duration = fmt_timedelta_arg(trailing_period_duration)
@@ -2621,6 +2637,8 @@ class Dataset:
                 min_debias_sample_size=min_debias_sample_size,
                 overwrite_fill=overwrite_fill,
                 max_gap_duration_to_fill=max_gap_duration_to_fill,
+                min_value=min_value,
+                max_value=max_value,
             )
 
     @copy_doc(Station.fill_gaps_with_weighted_diurnal_debiased_modeldata)
@@ -2634,6 +2652,8 @@ class Dataset:
         min_trail_debias_sample_size: int = 2,
         overwrite_fill: bool = False,
         max_gap_duration_to_fill: Union[str, pd.Timedelta] = pd.Timedelta(("12h")),
+        min_value: float | None = None,
+        max_value: float | None = None,
     ) -> None:
 
         leading_period_duration = fmt_timedelta_arg(leading_period_duration)
@@ -2654,6 +2674,8 @@ class Dataset:
                 min_trail_debias_sample_size=min_trail_debias_sample_size,
                 overwrite_fill=overwrite_fill,
                 max_gap_duration_to_fill=max_gap_duration_to_fill,
+                min_value=min_value,
+                max_value=max_value,
             )
 
 
